@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- README: the Rainbow 2 SE is listed as tested by a user (#24).
+
 ## [0.3.1] - 2026-11-08
 
 ### Changed

@@ -32,7 +32,8 @@ l'interfaccia di configurazione del controller, quindi ogni impostazione resta
 |---|---|---|---|---|
 | Rainbow 2 Pro (cavo) | `413d:2104` | ZKM 6, `ZJ-C1pro` | `280_v36` | **Provato**: tutto quanto sopra |
 | Rainbow 2 Pro (dongle 2.4G) | `413d:2104` | uguale | `280_v36` | Letture provate; test tasti non disponibile via dongle |
-| Rainbow 2 SE, Rainbow 3, Blitz2, Gale… | `413d:2104` | altri | `240`–`508` | Stessa famiglia di protocollo, **non provati** — la lettura dovrebbe funzionare; le scritture sono rifiutate per layout di profilo sconosciuti |
+| Rainbow 2 SE | `413d:2104` | — | `280_v36` | **Provato da un utente** ([#24](https://github.com/deddroid/padtune/issues/24)): rilevamento, lettura del profilo, i 9 tasti aggiuntivi, rimappatura dei tasti sul controller |
+| Rainbow 3, Blitz2, Gale… | `413d:2104` | altri | `240`–`508` | Stessa famiglia di protocollo, **non provati** — la lettura dovrebbe funzionare; le scritture sono rifiutate per layout di profilo sconosciuti |
 
 Hai un altro modello? Apri una issue con l'output di `padtune list` e
 `padtune info` (il modello di issue lo chiede).

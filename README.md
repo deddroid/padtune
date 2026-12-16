@@ -32,7 +32,8 @@ works on any PC or console afterwards.
 |---|---|---|---|---|
 | Rainbow 2 Pro (cable) | `413d:2104` | ZKM 6, `ZJ-C1pro` | `280_v36` | **Tested**: everything above |
 | Rainbow 2 Pro (2.4G dongle) | `413d:2104` | same | `280_v36` | Reads tested; key test not available over the dongle |
-| Rainbow 2 SE, Rainbow 3, Blitz2, Gale… | `413d:2104` | other | `240`–`508` | Same protocol family, **untested** — reading should work; writes are refused for unknown profile layouts |
+| Rainbow 2 SE | `413d:2104` | — | `280_v36` | **Tested by a user** ([#24](https://github.com/deddroid/padtune/issues/24)): detection, profile reading, the 9 extra buttons, onboard key remap |
+| Rainbow 3, Blitz2, Gale… | `413d:2104` | other | `240`–`508` | Same protocol family, **untested** — reading should work; writes are refused for unknown profile layouts |
 
 Have another model? Open an issue with the output of `padtune list` and
 `padtune info` (the issue template asks for it).
