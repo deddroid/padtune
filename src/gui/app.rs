@@ -225,6 +225,8 @@ pub struct App {
     cal_gyro: Run,
     /// Laps and trigger presses of the current sticks run.
     cal_tracker: Tracker,
+    /// Scroll the settings page to the About card on the next frame.
+    scroll_to_about: bool,
 }
 
 fn demo_snapshot() -> Snapshot {
@@ -342,6 +344,7 @@ impl App {
             cal_sticks: Run::Idle,
             cal_gyro: Run::Idle,
             cal_tracker: Tracker::default(),
+            scroll_to_about: false,
         };
         if demo {
             app.set_snapshot(demo_snapshot());
@@ -2021,40 +2024,14 @@ impl App {
             ui.checkbox(&mut self.settings.start_hidden, tr(lang, T::StartHidden));
         });
         ui.add_space(10.0);
-        card(ui, |ui| {
-            ui.label(RichText::new(tr(lang, T::Info)).strong());
-            ui.add_space(4.0);
-            egui::Grid::new("info")
-                .num_columns(2)
-                .spacing([20.0, 8.0])
-                .show(ui, |ui| {
-                    ui.label(RichText::new(tr(lang, T::Version)).color(text_dim()));
-                    ui.label(format!("PadTune {}", env!("CARGO_PKG_VERSION")));
-                    ui.end_row();
-                    ui.label(RichText::new(tr(lang, T::ConfigFolder)).color(text_dim()));
-                    let dir = config::config_dir();
-                    if ui
-                        .link(dir.display().to_string())
-                        .on_hover_text(tr(lang, T::OpenFolder))
-                        .clicked()
-                    {
-                        let _ = std::fs::create_dir_all(&dir);
-                        super::desktop::open_external(&dir.display().to_string());
-                    }
-                    ui.end_row();
-                    ui.label(RichText::new(tr(lang, T::Repository)).color(text_dim()));
-                    let repo = env!("CARGO_PKG_REPOSITORY");
-                    if ui.link(repo).clicked() {
-                        super::desktop::open_external(repo);
-                    }
-                    ui.end_row();
-                    ui.label(RichText::new(tr(lang, T::LicenseLabel)).color(text_dim()));
-                    ui.label("MIT");
-                    ui.end_row();
-                });
-            ui.add_space(4.0);
-            ui.label(dim(tr(lang, T::Unofficial)));
-        });
+        if std::mem::take(&mut self.scroll_to_about) {
+            ui.scroll_to_cursor(Some(Align::TOP));
+        }
+        if let Some(target) = about_card(ui, lang)
+            && let Err(e) = super::desktop::open_external(&target)
+        {
+            self.status = Status::Error(format!("{} {target}: {e}", tr(lang, T::OpenFailed)));
+        }
         if self.settings.theme != before.theme {
             theme::set_mode(ui.ctx(), self.settings.theme);
         }
@@ -2166,6 +2143,14 @@ impl eframe::App for App {
 
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         theme::sync(ctx);
+        if self
+            .shell
+            .about
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            self.tab = Tab::Settings;
+            self.scroll_to_about = true;
+        }
         self.poll_worker();
         self.sync_strip_with_logo();
         // Test hook: close the window after N seconds (tray behaviour checks).
@@ -2450,6 +2435,77 @@ fn visible_slots(_marker: &str) -> Vec<usize> {
         // Front function keys are not remappable.
         .filter(|i| !crate::protocol::profile::FUNCTION_SLOTS.contains(i))
         .collect()
+}
+
+/// The About card: name and version, what PadTune does, links, license,
+/// credits and the non-affiliation note. Returns the folder or URL the user
+/// clicked, to be opened by the caller.
+fn about_card(ui: &mut egui::Ui, lang: Lang) -> Option<String> {
+    let repo = env!("CARGO_PKG_REPOSITORY");
+    let issues = format!("{repo}/issues/new/choose");
+    let short = |url: &str| url.trim_start_matches("https://").to_string();
+    let mut open = None;
+    card(ui, |ui| {
+        ui.label(RichText::new(tr(lang, T::Info)).strong());
+        ui.add_space(6.0);
+        ui.label(
+            RichText::new(format!("PadTune {}", env!("CARGO_PKG_VERSION")))
+                .font(theme::title(22.0))
+                .color(theme::text()),
+        );
+        ui.label(RichText::new(tr(lang, T::AboutWhat)).color(text_dim()));
+        ui.add_space(8.0);
+        egui::Grid::new("info")
+            .num_columns(2)
+            .spacing([20.0, 8.0])
+            .show(ui, |ui| {
+                row(ui, tr(lang, T::LicenseLabel), env!("CARGO_PKG_LICENSE"));
+                let dir = config::config_dir();
+                let folder = dir.display().to_string();
+                // (label, link text, hover text, what to open)
+                let links = [
+                    (
+                        T::ConfigFolder,
+                        folder.clone(),
+                        tr(lang, T::OpenFolder).to_string(),
+                        folder,
+                    ),
+                    (
+                        T::Repository,
+                        short(repo),
+                        repo.to_string(),
+                        repo.to_string(),
+                    ),
+                    (
+                        T::ReportIssue,
+                        short(&format!("{repo}/issues")),
+                        issues.clone(),
+                        issues,
+                    ),
+                ];
+                for (key, text, hover, target) in links {
+                    ui.label(RichText::new(tr(lang, key)).color(text_dim()));
+                    if ui.link(text).on_hover_text(hover).clicked() {
+                        if key == T::ConfigFolder {
+                            // Missing before the first save; if this fails,
+                            // opening the folder reports the error.
+                            let _ = std::fs::create_dir_all(&dir);
+                        }
+                        open = Some(target);
+                    }
+                    ui.end_row();
+                }
+                ui.label(RichText::new(tr(lang, T::Credits)).color(text_dim()));
+                ui.vertical(|ui| {
+                    ui.label(RichText::new("deddroid · Claude (Anthropic)").strong());
+                    ui.label(dim(tr(lang, T::CreditsResearch)));
+                });
+                ui.end_row();
+            });
+        ui.add_space(6.0);
+        ui.label(dim(tr(lang, T::Unofficial)));
+    });
+    open
 }
 
 fn row(ui: &mut egui::Ui, k: &str, v: &str) {

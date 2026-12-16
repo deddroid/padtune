@@ -2,8 +2,18 @@
 
 ## [Unreleased]
 
+### Added
+- Settings → About now shows what PadTune does, links to the GitHub page and
+  to "Report a problem" (issue forms), the license, the credits and the
+  non-affiliation note, besides name and version.
+- Tray menu: an "About" item opens the window on that section.
+
 ### Changed
 - README: the Rainbow 2 SE is listed as tested by a user (#24).
+
+### Fixed
+- Settings: a folder or link that cannot be opened now shows an error instead
+  of failing silently.
 
 ## [0.3.1] - 2026-11-08
 
