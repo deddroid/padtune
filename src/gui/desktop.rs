@@ -13,6 +13,8 @@ use std::sync::mpsc::Sender;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cmd {
     Show,
+    /// Show the window on the About section of the settings.
+    About,
     Quit,
 }
 
@@ -20,6 +22,7 @@ pub enum Cmd {
 #[derive(Clone)]
 pub struct Labels {
     pub show: String,
+    pub about: String,
     pub quit: String,
     pub tooltip: String,
 }
@@ -120,6 +123,14 @@ pub fn spawn_tray(tx: Sender<Cmd>, labels: Labels) {
                     ..Default::default()
                 }
                 .into(),
+                StandardItem {
+                    label: self.labels.about.clone(),
+                    activate: Box::new(|t: &mut Self| {
+                        let _ = t.tx.send(Cmd::About);
+                    }),
+                    ..Default::default()
+                }
+                .into(),
                 ksni::MenuItem::Separator,
                 StandardItem {
                     label: self.labels.quit.clone(),
@@ -182,9 +193,10 @@ pub fn spawn_tray(tx: Sender<Cmd>, labels: Labels) {
             };
 
             let show = MenuItem::new(&labels.show, true, None);
+            let about = MenuItem::new(&labels.about, true, None);
             let quit = MenuItem::new(&labels.quit, true, None);
             let menu = Menu::new();
-            let _ = menu.append_items(&[&show, &PredefinedMenuItem::separator(), &quit]);
+            let _ = menu.append_items(&[&show, &about, &PredefinedMenuItem::separator(), &quit]);
             let mut builder = TrayIconBuilder::new()
                 .with_menu(Box::new(menu))
                 .with_tooltip(&labels.tooltip);
@@ -207,6 +219,8 @@ pub fn spawn_tray(tx: Sender<Cmd>, labels: Labels) {
                 while let Ok(ev) = MenuEvent::receiver().try_recv() {
                     let cmd = if ev.id == *show.id() {
                         Cmd::Show
+                    } else if ev.id == *about.id() {
+                        Cmd::About
                     } else if ev.id == *quit.id() {
                         Cmd::Quit
                     } else {
@@ -237,15 +251,17 @@ pub fn spawn_tray(_tx: Sender<Cmd>, _labels: Labels) {}
 
 // ---- opening folders and links ----------------------------------------------
 
-/// Opens a folder in the file manager or a URL in the browser.
-pub fn open_external(target: &str) {
+/// Opens a folder in the file manager or a URL in the browser. Fails only if
+/// the opener itself cannot be started; it is not waited for.
+pub fn open_external(target: &str) -> std::io::Result<()> {
     #[cfg(windows)]
-    let cmd = std::process::Command::new("explorer").arg(target).spawn();
+    let opener = "explorer";
     #[cfg(target_os = "macos")]
-    let cmd = std::process::Command::new("open").arg(target).spawn();
+    let opener = "open";
     #[cfg(not(any(windows, target_os = "macos")))]
-    let cmd = std::process::Command::new("xdg-open").arg(target).spawn();
-    let _ = cmd;
+    let opener = "xdg-open";
+    std::process::Command::new(opener).arg(target).spawn()?;
+    Ok(())
 }
 
 // ---- autostart ---------------------------------------------------------------

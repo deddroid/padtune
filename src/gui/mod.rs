@@ -55,6 +55,8 @@ pub struct Shell {
     pub ctx: Mutex<Option<egui::Context>>,
     /// Quit requested from the tray.
     pub quit: AtomicBool,
+    /// "About" chosen in the tray: the window opens on that section.
+    pub about: AtomicBool,
 }
 
 fn native_options() -> eframe::NativeOptions {
@@ -101,6 +103,7 @@ pub fn run() -> eframe::Result {
             tx.clone(),
             desktop::Labels {
                 show: tr(lang, T::Show).into(),
+                about: tr(lang, T::Info).into(),
                 quit: tr(lang, T::Quit).into(),
                 tooltip: tr(lang, T::AppTitle).into(),
             },
@@ -115,11 +118,15 @@ pub fn run() -> eframe::Result {
         let shell = shell.clone();
         std::thread::spawn(move || {
             for cmd in rx {
+                if cmd == Cmd::About {
+                    shell.about.store(true, Ordering::SeqCst);
+                }
                 let ctx = shell.ctx.lock().ok().and_then(|c| c.clone());
                 match (cmd, ctx) {
-                    (Cmd::Show, Some(ctx)) => {
+                    (Cmd::Show | Cmd::About, Some(ctx)) => {
                         ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
                         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                        ctx.request_repaint();
                     }
                     (Cmd::Quit, Some(ctx)) => {
                         shell.quit.store(true, Ordering::SeqCst);
@@ -151,7 +158,7 @@ pub fn run() -> eframe::Result {
             return Ok(());
         }
         match main_rx.recv() {
-            Ok(Cmd::Show) => visible = true,
+            Ok(Cmd::Show | Cmd::About) => visible = true,
             Ok(Cmd::Quit) | Err(_) => return Ok(()),
         }
     }
